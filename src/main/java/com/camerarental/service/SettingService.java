@@ -295,4 +295,116 @@ public class SettingService {
         if (val == null) return "";
         return val.replace("'", "''");
     }
+
+    // ===================================================================
+    // 5. TRỢ LÝ AI CHATBOT (KẾT NỐI TRỰC TIẾP CSDL MYSQL)
+    // ===================================================================
+    public Map<String, Object> askAiAssistant(String rawMessage, boolean isAdmin) {
+        String msg = rawMessage != null ? rawMessage.trim() : "";
+        String lower = msg.toLowerCase();
+
+        List<Equipment> allEquipments = equipmentRepository.findAll();
+        List<Equipment> availableEquipments = new ArrayList<>();
+        for (Equipment e : allEquipments) {
+            if (e.getStatus() == Equipment.Status.AVAILABLE) {
+                availableEquipments.add(e);
+            }
+        }
+        List<RentalOrder> overdueOrders = rentalOrderRepository.findOverdueOrders( java.time.LocalDate.now());
+
+        String reply;
+        if (containsAny(lower, "rảnh", "sẵn sàng", "trống", "còn máy", "danh sách máy")) {
+            StringBuilder sb = new StringBuilder();
+            sb.append("Hiện có <strong>").append(availableEquipments.size()).append("/")
+              .append(allEquipments.size()).append(" thiết bị đang Sẵn sàng</strong> trong kho:<br><div style='margin-top:6px;'>");
+            for (Equipment e : availableEquipments) {
+                sb.append("<div style='padding:5px 8px; margin-bottom:5px; border-radius:6px; background:rgba(37,99,235,0.08); border-left:3px solid #2563eb;'>")
+                  .append("<strong>").append(e.getCode()).append(" - ").append(e.getName()).append("</strong><br>")
+                  .append("<span style='color:#059669; font-weight:600;'>").append(formatVnd(e.getDailyRate())).append("/ngày</span>")
+                  .append(" &bull; Cọc: ").append(formatVnd(e.getDepositAmount()))
+                  .append("</div>");
+            }
+            sb.append("</div><a href='/rentals/create' style='font-weight:600; color:#2563eb;'>&rarr; Lập phiếu thuê ngay</a>");
+            reply = sb.toString();
+        } else if (containsAny(lower, "tư vấn", "combo", "chân dung", "cưới", "quay", "mv", "sự kiện", "du lịch", "vlog")) {
+            if (containsAny(lower, "chân dung", "cưới", "chụp")) {
+                reply = "📸 <strong>Gợi ý Combo Chụp Chân Dung / Cưới (Đang sẵn sàng):</strong><br>"
+                        + "&bull; <strong>Body:</strong> Sony A7 Mark IV (450,000 đ/ngày) hoặc Fujifilm X-T5 (350,000 đ/ngày)<br>"
+                        + "&bull; <strong>Lens xóa phông:</strong> Sigma 85mm f/1.4 Art (200,000 đ/ngày)<br>"
+                        + "&bull; <strong>Tổng giá thuê:</strong> từ <strong>550,000 đ - 650,000 đ/ngày</strong>.<br>"
+                        + "<a href='/rentals/create' style='font-weight:600; color:#2563eb;'>&rarr; Chọn combo này lập phiếu</a>";
+            } else {
+                reply = "🎬 <strong>Gợi ý Combo Quay MV / Sự Kiện (Đang sẵn sàng):</strong><br>"
+                        + "&bull; <strong>Body:</strong> Sony Alpha A7 Mark IV (450,000 đ/ngày)<br>"
+                        + "&bull; <strong>Lens đa dụng:</strong> Sony FE 24-70mm f/2.8 GM II (300,000 đ/ngày)<br>"
+                        + "&bull; <strong>Chống rung &amp; Đèn:</strong> Gimbal DJI RS3 Pro (220,000 đ) + Đèn Amaran 200x S (180,000 đ)<br>"
+                        + "&bull; <strong>Tổng trọn bộ:</strong> <strong>1,150,000 đ/ngày</strong>.<br>"
+                        + "<a href='/rentals/create' style='font-weight:600; color:#2563eb;'>&rarr; Chọn combo này lập phiếu</a>";
+            }
+        } else if (containsAny(lower, "quá hạn", "trễ hạn", "chưa trả", "phạt")) {
+            if (overdueOrders.isEmpty()) {
+                reply = "✅ Hiện tại không có phiếu thuê nào bị quá hạn.";
+            } else {
+                int latePercent = getInt(KEY_LATE_FEE_PERCENT, 150);
+                StringBuilder sb = new StringBuilder("⚠️ Có <strong>" + overdueOrders.size() + " phiếu đang quá hạn</strong>:<br>");
+                for (RentalOrder o : overdueOrders) {
+                    long days = o.getOverdueDays();
+                    java.math.BigDecimal fee = o.getDailyRateSum()
+                            .multiply(java.math.BigDecimal.valueOf(days))
+                            .multiply(java.math.BigDecimal.valueOf(latePercent))
+                            .divide(java.math.BigDecimal.valueOf(100));
+                    sb.append("<div style='padding:6px 8px; margin-top:6px; border-radius:6px; background:rgba(239,68,68,0.1); border-left:3px solid #ef4444;'>")
+                      .append("<strong>").append(o.getOrderCode()).append("</strong> - ").append(o.getCustomer().getFullName())
+                      .append(" (").append(o.getCustomer().getPhone()).append(")<br>")
+                      .append("Trễ <strong>").append(days).append(" ngày</strong> &bull; Phạt dự kiến: <strong style='color:#dc2626;'>").append(formatVnd(fee)).append("</strong><br>")
+                      .append("<a href='/rentals/").append(o.getId()).append("' style='font-weight:600; color:#dc2626;'>&rarr; Xử lý nhận trả</a></div>");
+                }
+                reply = sb.toString();
+            }
+        } else if (containsAny(lower, "sony", "canon", "fuji", "dji", "sigma", "rode", "aputure", "lens", "flycam", "đèn", "mic")) {
+            StringBuilder sb = new StringBuilder();
+            int count = 0;
+            for (Equipment e : allEquipments) {
+                String info = (e.getCode() + " " + e.getName() + " " + e.getBrand() + " " + e.getCategory().getName()).toLowerCase();
+                if (info.contains(lower)
+                        || (lower.contains("sony") && info.contains("sony"))
+                        || (lower.contains("canon") && info.contains("canon"))
+                        || (lower.contains("dji") && info.contains("dji"))
+                        || (lower.contains("lens") && info.contains("lens"))) {
+                    count++;
+                    String st = e.getStatus() == Equipment.Status.AVAILABLE ? "<span style='color:#059669;'>[Sẵn sàng]</span>"
+                              : (e.getStatus() == Equipment.Status.RENTED ? "<span style='color:#d97706;'>[Đang thuê]</span>" : "<span style='color:#dc2626;'>[Bảo trì]</span>");
+                    sb.append("&bull; ").append(st).append(" <strong>").append(e.getCode()).append(" - ").append(e.getName())
+                      .append("</strong>: ").append(formatVnd(e.getDailyRate())).append("/ngày<br>");
+                }
+            }
+            reply = count > 0 ? ("🔍 Tìm thấy <strong>" + count + " thiết bị</strong>:<br>" + sb)
+                              : "Không tìm thấy thiết bị khớp từ khóa. Bạn thử gõ: <em>Sony, Canon, DJI, Lens, hoặc Máy rảnh</em>.";
+        } else if (containsAny(lower, "quy định", "cọc", "tối đa", "chính sách")) {
+            reply = "📋 <strong>Quy định hiện hành tại " + getString(KEY_SHOP_NAME, "ProCam Studio") + ":</strong><br>"
+                    + "&bull; Thuê tối đa: <strong>" + getInt(KEY_MAX_RENTAL_DAYS, 14) + " ngày/phiếu</strong><br>"
+                    + "&bull; Phí trả trễ: <strong>" + getInt(KEY_LATE_FEE_PERCENT, 150) + "% giá thuê/ngày</strong><br>"
+                    + "&bull; Hotline: <strong>" + getString(KEY_SHOP_PHONE, "0909 888 999") + "</strong>";
+        } else {
+            reply = "Xin chào! Mình là <strong>Trợ lý AI ProCam</strong> 🤖.<br>"
+                    + "Kho hiện có <strong>" + availableEquipments.size() + "/" + allEquipments.size() + " máy sẵn sàng</strong> và <strong>" + overdueOrders.size() + " phiếu quá hạn</strong>.<br>"
+                    + "Bạn hãy bấm các nút gợi ý bên dưới hoặc nhập tên máy (VD: <em>Sony, Canon, Tư vấn combo, Quá hạn</em>) để tra cứu nhanh nhé!";
+        }
+
+        Map<String, Object> res = new HashMap<>();
+        res.put("reply", reply);
+        return res;
+    }
+
+    private boolean containsAny(String text, String... keywords) {
+        for (String kw : keywords) {
+            if (text.contains(kw)) return true;
+        }
+        return false;
+    }
+
+    private String formatVnd(java.math.BigDecimal amount) {
+        if (amount == null) return "0 đ";
+        return java.text.NumberFormat.getInstance(new Locale("vi", "VN")).format(amount.longValue()) + " đ";
+    }
 }

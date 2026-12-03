@@ -52,19 +52,26 @@
             z-index: 0;
         }
 
-        /* Khung Card chính chia 2 cột */
+        /* Khung Card chính chia 2 cột - 3D Studio Card */
         .login-wrapper {
             position: relative;
             z-index: 1;
             width: 100%;
             max-width: 920px;
             min-height: 560px;
-            background: #ffffff;
-            border-radius: 24px;
-            box-shadow: 0 24px 60px rgba(15, 35, 95, 0.16), 0 4px 16px rgba(15, 35, 95, 0.06);
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(18px);
+            border-radius: 26px;
+            border: 1px solid rgba(255, 255, 255, 0.85);
+            box-shadow:
+                0 30px 70px -15px rgba(15, 35, 95, 0.28),
+                0 12px 28px -8px rgba(37, 99, 235, 0.16),
+                inset 0 1px 0 rgba(255, 255, 255, 1);
             display: grid;
             grid-template-columns: 45% 55%;
             overflow: hidden;
+            transform-style: preserve-3d;
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
         }
 
         /* ================= CỘT TRÁI: BANNER STUDIO ================= */
@@ -308,8 +315,8 @@
             margin-top: 6px;
             padding: 13px 20px;
             border: none;
-            border-radius: 10px;
-            background: linear-gradient(90deg, #0b63f6 0%, #0052d4 100%);
+            border-radius: 12px;
+            background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
             color: #ffffff;
             font-family: inherit;
             font-size: 15px;
@@ -319,14 +326,25 @@
             align-items: center;
             justify-content: center;
             gap: 10px;
-            box-shadow: 0 8px 20px rgba(11, 99, 246, 0.28);
-            transition: all 0.2s ease;
+            box-shadow:
+                0 4px 0 #1e40af,
+                0 10px 22px rgba(11, 99, 246, 0.35),
+                inset 0 1px 0 rgba(255, 255, 255, 0.35);
+            transition: all 0.16s ease;
         }
 
         .btn-login-submit:hover {
-            background: linear-gradient(90deg, #0956d9 0%, #0045b5 100%);
-            transform: translateY(-1px);
-            box-shadow: 0 10px 24px rgba(11, 99, 246, 0.36);
+            background: linear-gradient(180deg, #60a5fa 0%, #1d4ed8 100%);
+            transform: translateY(-2px);
+            box-shadow:
+                0 5px 0 #1e40af,
+                0 14px 28px rgba(11, 99, 246, 0.42),
+                inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        }
+
+        .btn-login-submit:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #1e40af, 0 4px 10px rgba(11, 99, 246, 0.25);
         }
 
         .divider {
@@ -460,9 +478,9 @@
         <h1 class="welcome-title">Chào mừng trở lại!</h1>
         <p class="welcome-subtitle">Đăng nhập để tiếp tục sử dụng hệ thống</p>
 
-        <div th:if="${errorMessage}" class="alert-box alert-error">
+        <div th:if="${errorMessage != null or error != null}" class="alert-box alert-error">
             <i class="fa-solid fa-circle-exclamation"></i>
-            <span th:text="${errorMessage}"></span>
+            <span th:text="${errorMessage != null ? errorMessage : error}"></span>
         </div>
 
         <div th:if="${successMessage}" class="alert-box alert-success">
@@ -471,14 +489,21 @@
         </div>
 
         <form id="loginForm" th:action="@{/login}" method="post">
+            <input type="hidden" id="selectedRole" name="selectedRole"
+                   th:value="${selectedRole != null ? selectedRole : 'ADMIN'}">
+
             <div class="field-group">
                 <label class="field-label" for="username">
                     <i class="fa-solid fa-user"></i>
                     <span>Tên đăng nhập</span>
+                    <span id="roleTagBadge" style="margin-left: auto; font-size: 11.5px; padding: 2px 8px; border-radius: 6px; background: #fffbeb; color: #d97706; border: 1px solid #fde68a;">
+                        Chế độ: Admin
+                    </span>
                 </label>
                 <div class="input-wrapper">
                     <i class="fa-solid fa-user left-icon"></i>
                     <input type="text" id="username" name="username"
+                           th:value="${username}"
                            placeholder="Nhập username (vd: admin)" required autofocus>
                 </div>
             </div>
@@ -504,10 +529,10 @@
             </button>
         </form>
 
-        <div class="divider">Hoặc đăng nhập bằng</div>
+        <div class="divider">Chọn vai trò đăng nhập</div>
 
         <div class="quick-roles">
-            <button type="button" class="role-btn" onclick="fillAndLogin('admin', 'admin123')">
+            <button type="button" id="btnRoleAdmin" class="role-btn" onclick="selectRole('ADMIN')">
                 <div class="role-btn-icon admin-color">
                     <i class="fa-solid fa-user-shield"></i>
                 </div>
@@ -517,7 +542,7 @@
                 </div>
             </button>
 
-            <button type="button" class="role-btn" onclick="fillAndLogin('nhanvien', 'nv123')">
+            <button type="button" id="btnRoleStaff" class="role-btn" onclick="selectRole('STAFF')">
                 <div class="role-btn-icon staff-color">
                     <i class="fa-solid fa-user-tie"></i>
                 </div>
@@ -543,11 +568,69 @@
         }
     }
 
-    function fillAndLogin(user, pass) {
-        document.getElementById('username').value = user;
-        document.getElementById('password').value = pass;
-        document.getElementById('loginForm').submit();
+    function applyRoleUI(role) {
+        const btnAdmin = document.getElementById('btnRoleAdmin');
+        const btnStaff = document.getElementById('btnRoleStaff');
+        const userInp = document.getElementById('username');
+        const roleInput = document.getElementById('selectedRole');
+        const badge = document.getElementById('roleTagBadge');
+
+        roleInput.value = role;
+
+        if (role === 'ADMIN') {
+            btnAdmin.style.borderColor = '#f59e0b';
+            btnAdmin.style.background = '#fffbeb';
+            btnAdmin.style.boxShadow = '0 0 0 2px rgba(245, 158, 11, 0.2)';
+            btnStaff.style.borderColor = '#dbe3ef';
+            btnStaff.style.background = '#f8fafc';
+            btnStaff.style.boxShadow = 'none';
+            userInp.placeholder = 'Nhập tài khoản Admin (vd: admin)';
+            badge.textContent = 'Chế độ: Admin (Toàn quyền)';
+            badge.style.background = '#fffbeb';
+            badge.style.color = '#d97706';
+            badge.style.borderColor = '#fde68a';
+        } else {
+            btnStaff.style.borderColor = '#2563eb';
+            btnStaff.style.background = '#eff6ff';
+            btnStaff.style.boxShadow = '0 0 0 2px rgba(37, 99, 235, 0.2)';
+            btnAdmin.style.borderColor = '#dbe3ef';
+            btnAdmin.style.background = '#f8fafc';
+            btnAdmin.style.boxShadow = 'none';
+            userInp.placeholder = 'Nhập tài khoản Nhân viên (vd: nhanvien)';
+            badge.textContent = 'Chế độ: Nhân viên (Lễ tân)';
+            badge.style.background = '#eff6ff';
+            badge.style.color = '#1d4ed8';
+            badge.style.borderColor = '#bfdbfe';
+        }
     }
+
+    function selectRole(role) {
+        applyRoleUI(role);
+        const userInp = document.getElementById('username');
+        const passInp = document.getElementById('password');
+        if (!userInp.value.trim()) {
+            userInp.focus();
+        } else if (!passInp.value) {
+            passInp.focus();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const currentRole = document.getElementById('selectedRole').value || 'ADMIN';
+        applyRoleUI(currentRole);
+
+        const wrapper = document.querySelector('.login-wrapper');
+        if (wrapper) {
+            document.addEventListener('mousemove', e => {
+                const x = (e.clientX / window.innerWidth - 0.5) * 4;
+                const y = (e.clientY / window.innerHeight - 0.5) * -4;
+                wrapper.style.transform = `perspective(1400px) rotateX(${y.toFixed(2)}deg) rotateY(${x.toFixed(2)}deg)`;
+            });
+            document.addEventListener('mouseleave', () => {
+                wrapper.style.transform = '';
+            });
+        }
+    });
 </script>
 
 </body>

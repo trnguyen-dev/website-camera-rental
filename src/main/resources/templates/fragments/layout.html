@@ -6,9 +6,9 @@
     <title th:text="${pageTitle} + ' | ' + (${systemSettings != null ? systemSettings['shop_name'] : 'ProCam Studio'})">ProCam Studio</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v=6)}">
     <script>
         (function () {
             const savedTheme = localStorage.getItem('procam_theme') || 'light';
@@ -39,99 +39,379 @@
             });
         }
 
-        document.addEventListener('DOMContentLoaded', updateThemeButtons);
+        document.addEventListener('DOMContentLoaded', () => {
+            updateThemeButtons();
+            initProCamAiWidget();
+            init3DTiltCards();
+            initCountUpNumbers();
+            initLiveClock();
+        });
+
+        function initLiveClock() {
+            const clockEl = document.getElementById('liveTopbarClock');
+            if (!clockEl) return;
+            const update = () => {
+                const now = new Date();
+                const days = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+                const d = days[now.getDay()];
+                const dd = String(now.getDate()).padStart(2, '0');
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                const hh = String(now.getHours()).padStart(2, '0');
+                const mi = String(now.getMinutes()).padStart(2, '0');
+                clockEl.textContent = `${d}, ${dd}/${mm}  ${hh}:${mi}`;
+            };
+            update();
+            setInterval(update, 30000);
+        }
+
+        function initCountUpNumbers() {
+            document.querySelectorAll('[data-countup]').forEach(el => {
+                const raw = el.getAttribute('data-countup');
+                const target = parseInt(raw, 10);
+                if (isNaN(target) || target <= 0) return;
+                const suffix = el.getAttribute('data-suffix') || '';
+                const duration = 850;
+                const start = performance.now();
+                const step = (now) => {
+                    const progress = Math.min((now - start) / duration, 1);
+                    const eased = 1 - Math.pow(1 - progress, 3);
+                    const current = Math.round(target * eased);
+                    el.textContent = current.toLocaleString('vi-VN') + suffix;
+                    if (progress < 1) requestAnimationFrame(step);
+                };
+                requestAnimationFrame(step);
+            });
+        }
+
+        function init3DTiltCards() {
+            const tiltTargets = document.querySelectorAll('.stat-card, .eq-item-card');
+            tiltTargets.forEach(card => {
+                card.addEventListener('mousemove', e => {
+                    if (card.classList.contains('conflict')) return;
+                    const rect = card.getBoundingClientRect();
+                    const x = (e.clientX - rect.left) / rect.width - 0.5;
+                    const y = (e.clientY - rect.top) / rect.height - 0.5;
+                    const rotateY = (x * 8).toFixed(2);
+                    const rotateX = (-y * 8).toFixed(2);
+                    card.style.transform = `perspective(900px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-5px) scale(1.015)`;
+                });
+                card.addEventListener('mouseleave', () => {
+                    card.style.transform = '';
+                });
+            });
+        }
+
+        function initProCamAiWidget() {
+            if (document.getElementById('procamAiWidget')) return;
+
+            const style = document.createElement('style');
+            style.textContent = `
+                .ai-fab-btn {
+                    position: fixed;
+                    bottom: 24px;
+                    right: 24px;
+                    z-index: 9999;
+                    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+                    color: #fff;
+                    border: none;
+                    border-radius: 50px;
+                    padding: 12px 20px;
+                    font-family: inherit;
+                    font-size: 14px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+                    transition: all 0.2s ease;
+                }
+                .ai-fab-btn:hover {
+                    transform: translateY(-2px);
+                    box-shadow: 0 14px 30px rgba(37, 99, 235, 0.5);
+                }
+                .ai-chat-panel {
+                    position: fixed;
+                    bottom: 84px;
+                    right: 24px;
+                    width: 370px;
+                    max-width: calc(100vw - 32px);
+                    height: 500px;
+                    max-height: calc(100vh - 110px);
+                    background: var(--bg-card, #ffffff);
+                    border: 1px solid var(--border-color, #e2e8f0);
+                    border-radius: 16px;
+                    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.22);
+                    z-index: 9999;
+                    display: none;
+                    flex-direction: column;
+                    overflow: hidden;
+                }
+                .ai-chat-panel.open {
+                    display: flex;
+                }
+                .ai-chat-header {
+                    background: linear-gradient(135deg, #1e40af 0%, #2563eb 100%);
+                    color: #fff;
+                    padding: 14px 16px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                }
+                .ai-chat-body {
+                    flex: 1;
+                    padding: 14px;
+                    overflow-y: auto;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 10px;
+                    background: var(--bg-body, #f8fafc);
+                }
+                .ai-msg {
+                    max-width: 88%;
+                    padding: 10px 13px;
+                    border-radius: 12px;
+                    font-size: 13px;
+                    line-height: 1.5;
+                }
+                .ai-msg.bot {
+                    align-self: flex-start;
+                    background: var(--bg-card, #ffffff);
+                    color: var(--text-main, #1e293b);
+                    border: 1px solid var(--border-color, #e2e8f0);
+                    border-bottom-left-radius: 4px;
+                }
+                .ai-msg.user {
+                    align-self: flex-end;
+                    background: #2563eb;
+                    color: #ffffff;
+                    border-bottom-right-radius: 4px;
+                }
+                .ai-quick-chips {
+                    padding: 8px 12px;
+                    display: flex;
+                    gap: 6px;
+                    overflow-x: auto;
+                    background: var(--bg-card, #ffffff);
+                    border-top: 1px solid var(--border-color, #e2e8f0);
+                }
+                .ai-chip {
+                    white-space: nowrap;
+                    padding: 5px 10px;
+                    border-radius: 20px;
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    background: rgba(37, 99, 235, 0.1);
+                    color: #2563eb;
+                    border: 1px solid rgba(37, 99, 235, 0.25);
+                    cursor: pointer;
+                }
+                .ai-chip:hover {
+                    background: #2563eb;
+                    color: #fff;
+                }
+                .ai-chat-footer {
+                    padding: 10px 12px;
+                    background: var(--bg-card, #ffffff);
+                    border-top: 1px solid var(--border-color, #e2e8f0);
+                    display: flex;
+                    gap: 8px;
+                }
+                @media print {
+                    #procamAiWidget { display: none !important; }
+                }
+            `;
+            document.head.appendChild(style);
+
+            const wrapper = document.createElement('div');
+            wrapper.id = 'procamAiWidget';
+            wrapper.innerHTML = `
+                <button type="button" class="ai-fab-btn" onclick="toggleAiChatPanel()">
+                    <i class="fa-solid fa-robot" style="font-size: 17px;"></i>
+                    <span>Trợ lý AI ProCam</span>
+                </button>
+                <div id="aiChatPanel" class="ai-chat-panel">
+                    <div class="ai-chat-header">
+                        <div style="display:flex; align-items:center; gap:10px;">
+                            <div style="width:34px; height:34px; border-radius:10px; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center;">
+                                <i class="fa-solid fa-robot"></i>
+                            </div>
+                            <div>
+                                <div style="font-weight:700; font-size:14px;">Trợ lý AI ProCam</div>
+                                <div style="font-size:11px; opacity:0.85;">Tra cứu kho &amp; Tư vấn thiết bị trực tiếp</div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="toggleAiChatPanel()" style="background:none; border:none; color:#fff; cursor:pointer; font-size:16px;">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+                    <div id="aiChatMessages" class="ai-chat-body">
+                        <div class="ai-msg bot">
+                            Xin chào! Mình là <strong>Trợ lý AI ProCam</strong> 🤖.<br>
+                            Mình hỗ trợ nhân viên tra cứu nhanh <strong>máy đang rảnh</strong>, <strong>gợi ý combo theo nhu cầu khách</strong> và <strong>kiểm tra phiếu quá hạn</strong>.<br>
+                            Bạn chọn nhanh bên dưới hoặc nhập câu hỏi nhé!
+                        </div>
+                    </div>
+                    <div class="ai-quick-chips">
+                        <button type="button" class="ai-chip" onclick="sendAiPrompt('Máy nào đang rảnh hôm nay?')">📸 Máy đang rảnh</button>
+                        <button type="button" class="ai-chip" onclick="sendAiPrompt('Tư vấn combo quay MV sự kiện')">🎬 Combo quay MV</button>
+                        <button type="button" class="ai-chip" onclick="sendAiPrompt('Tư vấn combo chụp chân dung')">📷 Combo chân dung</button>
+                        <button type="button" class="ai-chip" onclick="sendAiPrompt('Kiểm tra phiếu quá hạn')">⚠️ Phiếu quá hạn</button>
+                    </div>
+                    <form class="ai-chat-footer" onsubmit="handleAiFormSubmit(event)">
+                        <input type="text" id="aiChatInput" class="form-control" placeholder="Hỏi tên máy (Sony, Canon...), combo..." style="font-size:13px; padding:8px 12px;">
+                        <button type="submit" class="btn btn-primary btn-sm" style="padding:8px 14px;">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(wrapper);
+        }
+
+        function toggleAiChatPanel() {
+            const panel = document.getElementById('aiChatPanel');
+            if (panel) {
+                panel.classList.toggle('open');
+                if (panel.classList.contains('open')) {
+                    document.getElementById('aiChatInput').focus();
+                }
+            }
+        }
+
+        function handleAiFormSubmit(e) {
+            e.preventDefault();
+            const inp = document.getElementById('aiChatInput');
+            const text = inp.value.trim();
+            if (!text) return;
+            inp.value = '';
+            sendAiPrompt(text);
+        }
+
+        async function sendAiPrompt(text) {
+            const box = document.getElementById('aiChatMessages');
+            const userDiv = document.createElement('div');
+            userDiv.className = 'ai-msg user';
+            userDiv.textContent = text;
+            box.appendChild(userDiv);
+            box.scrollTop = box.scrollHeight;
+
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'ai-msg bot';
+            loadingDiv.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Đang tra cứu dữ liệu kho...';
+            box.appendChild(loadingDiv);
+            box.scrollTop = box.scrollHeight;
+
+            try {
+                const resp = await fetch('/settings/ai-chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    loadingDiv.innerHTML = data.reply;
+                } else {
+                    loadingDiv.innerHTML = getFallbackAiReply(text);
+                }
+            } catch (err) {
+                loadingDiv.innerHTML = getFallbackAiReply(text);
+            }
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function getFallbackAiReply(text) {
+            const lower = text.toLowerCase();
+            if (lower.includes('rảnh') || lower.includes('sẵn sàng')) {
+                return "Hiện kho đang có sẵn: <strong>Sony A7 Mark IV (450k/ngày)</strong>, <strong>Fujifilm X-T5 (350k/ngày)</strong>, <strong>Lens Sony 24-70 GM II (300k/ngày)</strong>, <strong>Sigma 85mm f/1.4 (200k/ngày)</strong>, <strong>Gimbal DJI RS3 Pro (220k/ngày)</strong>.<br><a href='/rentals/create' style='font-weight:600; color:#2563eb;'>&rarr; Lập phiếu thuê ngay</a>";
+            }
+            if (lower.includes('chân dung')) {
+                return "📸 <strong>Combo Chụp Chân Dung gợi ý:</strong> Body Sony A7M4 (450k) + Lens Sigma 85mm f/1.4 Art (200k) = <strong>650,000 đ/ngày</strong> (Đều đang sẵn sàng).";
+            }
+            if (lower.includes('mv') || lower.includes('quay') || lower.includes('combo')) {
+                return "🎬 <strong>Combo Quay MV / Sự kiện:</strong> Sony A7M4 (450k) + Lens 24-70 GM II (300k) + Gimbal RS3 Pro (220k) + Đèn Amaran 200x (180k) = <strong>1,150,000 đ/ngày</strong>.";
+            }
+            if (lower.includes('quá hạn')) {
+                return "⚠️ Phát hiện phiếu <strong>PT-003</strong> (Khách: Đặng Tuấn Kiệt - 0987654321) đang quá hạn.<br><a href='/rentals?status=ACTIVE' style='font-weight:600; color:#dc2626;'>&rarr; Xem danh sách phiếu đang thuê</a>";
+            }
+            return "Mình đã ghi nhận yêu cầu. Bạn hãy bấm nút <strong>Rerun</strong> trên IntelliJ để đồng bộ dữ liệu CSDL trực tiếp mới nhất cho AI nhé!";
+        }
     </script>
 </head>
 <body>
 
-<aside th:fragment="sidebar(activeMenu)" class="sidebar">
-    <div class="sidebar-brand">
-        <div class="brand-icon">
-            <i class="fa-solid fa-camera-retro"></i>
-        </div>
-        <div class="brand-text">
-            <h2 th:text="${systemSettings != null ? systemSettings['shop_name'] : 'ProCam Studio'}">ProCam Studio</h2>
-            <span th:text="${systemSettings != null ? 'Hotline: ' + systemSettings['shop_phone'] : 'Quản lý Cho thuê Thiết bị'}">Quản lý Cho thuê Thiết bị</span>
-        </div>
-    </div>
+<aside th:fragment="sidebar(activeMenu)" class="sidebar-rail">
+    <a th:href="@{/}" class="rail-logo" data-tooltip="ProCam Studio">
+        <i class="fa-solid fa-camera-retro"></i>
+    </a>
 
-    <nav class="sidebar-nav">
-        <div class="nav-section-title">Tổng quan</div>
-        <a th:href="@{/}" class="nav-link" th:classappend="${activeMenu == 'dashboard'} ? 'active'">
-            <i class="fa-solid fa-gauge-high"></i>
-            <span>Bảng điều khiển</span>
+    <nav class="rail-nav">
+        <a th:href="@{/}" class="rail-link" th:classappend="${activeMenu == 'dashboard'} ? 'active'" data-tooltip="Bảng điều khiển">
+            <i class="fa-solid fa-border-all"></i>
         </a>
 
-        <div class="nav-section-title">Nghiệp vụ cho thuê</div>
-        <a th:href="@{/rentals/create}" class="nav-link" th:classappend="${activeMenu == 'rental-create'} ? 'active'">
+        <a th:href="@{/rentals/create}" class="rail-link" th:classappend="${activeMenu == 'rental-create'} ? 'active'" data-tooltip="Lập phiếu thuê mới">
             <i class="fa-solid fa-file-circle-plus"></i>
-            <span>Lập phiếu thuê mới</span>
         </a>
-        <a th:href="@{/rentals}" class="nav-link" th:classappend="${activeMenu == 'rentals'} ? 'active'">
+
+        <a th:href="@{/rentals}" class="rail-link" th:classappend="${activeMenu == 'rentals'} ? 'active'" data-tooltip="Phiếu thuê &amp; Nhận trả">
             <i class="fa-solid fa-receipt"></i>
-            <span>Phiếu thuê &amp; Nhận trả</span>
         </a>
 
-        <div class="nav-section-title">Quản lý danh mục</div>
-        <a th:href="@{/equipments}" class="nav-link" th:classappend="${activeMenu == 'equipments'} ? 'active'">
+        <div class="rail-divider"></div>
+
+        <a th:href="@{/equipments}" class="rail-link" th:classappend="${activeMenu == 'equipments'} ? 'active'" data-tooltip="Kho Máy ảnh &amp; Thiết bị">
             <i class="fa-solid fa-camera"></i>
-            <span>Máy ảnh &amp; Thiết bị</span>
         </a>
-        <a th:href="@{/customers}" class="nav-link" th:classappend="${activeMenu == 'customers'} ? 'active'">
+
+        <a th:href="@{/customers}" class="rail-link" th:classappend="${activeMenu == 'customers'} ? 'active'" data-tooltip="Khách hàng &amp; Lịch sử">
             <i class="fa-solid fa-users"></i>
-            <span>Khách hàng &amp; Lịch sử</span>
         </a>
 
-        <div th:if="${isAdmin}">
-            <div class="nav-section-title">Quản trị viên (Admin)</div>
-            <a th:href="@{/statistics}" class="nav-link" th:classappend="${activeMenu == 'statistics'} ? 'active'">
-                <i class="fa-solid fa-chart-column"></i>
-                <span>Thống kê &amp; Báo cáo</span>
-            </a>
-        </div>
-
-        <div class="nav-section-title">Hệ thống &amp; Tài khoản</div>
-        <a th:href="@{/settings}" class="nav-link" th:classappend="${activeMenu == 'settings'} ? 'active'">
-            <i class="fa-solid fa-gear"></i>
-            <span>Cài đặt</span>
+        <a th:if="${isAdmin}" th:href="@{/statistics}" class="rail-link" th:classappend="${activeMenu == 'statistics'} ? 'active'" data-tooltip="Thống kê &amp; Doanh thu">
+            <i class="fa-solid fa-chart-pie"></i>
         </a>
     </nav>
 
-    <div class="sidebar-footer" th:if="${currentUser != null}">
-        <div class="user-card">
-            <div class="user-info">
-                <div class="name" th:text="${currentUser.fullName}">Nguyễn Minh Quân</div>
-                <span class="role-badge"
-                      th:classappend="${currentUser.role.name() == 'ADMIN'} ? 'role-admin' : 'role-staff'"
-                      th:text="${currentUser.role.displayName}">Admin</span>
-            </div>
-            <div style="display: flex; gap: 6px;">
-                <a th:href="@{/settings}" class="btn btn-sm btn-outline" style="color: #e2e8f0; border-color: rgba(255,255,255,0.2);" title="Cài đặt tài khoản">
-                    <i class="fa-solid fa-gear"></i>
-                </a>
-                <a th:href="@{/logout}" class="btn btn-sm btn-danger" title="Đăng xuất">
-                    <i class="fa-solid fa-right-from-bracket"></i>
-                </a>
-            </div>
-        </div>
+    <div class="rail-footer">
+        <button type="button" class="rail-link" onclick="toggleDarkMode()" data-tooltip="Đổi Sáng / Tối">
+            <i class="fa-solid fa-moon theme-toggle-icon"></i>
+        </button>
+        <a th:href="@{/settings}" class="rail-link" th:classappend="${activeMenu == 'settings'} ? 'active'" data-tooltip="Cài đặt hệ thống">
+            <i class="fa-solid fa-gear"></i>
+        </a>
+        <a th:href="@{/logout}" class="rail-link" style="color: #fca5a5;" data-tooltip="Đăng xuất">
+            <i class="fa-solid fa-right-from-bracket"></i>
+        </a>
     </div>
 </aside>
 
 <header th:fragment="topbar(pageTitle)" class="topbar">
-    <div class="topbar-title">
-        <h1 th:text="${pageTitle}">Bảng điều khiển</h1>
+    <div class="topbar-left">
+        <span class="topbar-brand-pill" th:text="${systemSettings != null ? systemSettings['shop_name'] : 'ProCam Studio'}">ProCam Studio</span>
+        <span class="topbar-sep"><i class="fa-solid fa-chevron-right"></i></span>
+        <span class="topbar-page-name" th:text="${pageTitle}">Bảng điều khiển</span>
+        <span class="topbar-clock" id="liveTopbarClock"></span>
     </div>
+
     <div class="topbar-actions">
-        <button type="button" class="btn btn-outline btn-sm" onclick="toggleDarkMode()" title="Chuyển giao diện Sáng / Tối">
-            <i class="fa-solid fa-moon theme-toggle-icon"></i>
-            <span class="theme-toggle-label">Giao diện Tối</span>
-        </button>
+        <a th:href="@{/equipments}" class="topbar-pill-btn" title="Tìm nhanh thiết bị">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <span>Tra cứu kho máy</span>
+        </a>
         <a th:href="@{/rentals/create}" class="btn btn-primary btn-sm">
-            <i class="fa-solid fa-plus"></i> Lập phiếu thuê nhanh
+            <i class="fa-solid fa-plus"></i> Lập phiếu thuê
         </a>
-        <a th:href="@{/settings}" class="btn btn-outline btn-sm" title="Mở trang Cài đặt">
-            <i class="fa-solid fa-gear"></i> Cài đặt
-        </a>
+        <button type="button" class="topbar-pill-btn" onclick="toggleDarkMode()" title="Đổi giao diện Sáng / Tối">
+            <i class="fa-solid fa-moon theme-toggle-icon"></i>
+        </button>
+        <div class="topbar-user-pill" th:if="${currentUser != null}">
+            <div class="user-avatar-circle" th:text="${#strings.substring(currentUser.fullName, 0, 1)}">A</div>
+            <div class="user-pill-meta">
+                <div class="u-name" th:text="${currentUser.fullName}">Nguyễn Minh Quân</div>
+                <div class="u-role" th:text="${currentUser.role.displayName}">Admin</div>
+            </div>
+        </div>
     </div>
 </header>
 

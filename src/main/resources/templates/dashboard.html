@@ -6,196 +6,344 @@
     <aside th:replace="~{fragments/layout :: sidebar('dashboard')}"></aside>
 
     <div class="main-content">
-        <header th:replace="~{fragments/layout :: topbar('Bảng điều khiển & Tổng quan hoạt động')}"></header>
+        <header th:replace="~{fragments/layout :: topbar('Bảng điều khiển')}"></header>
 
         <main class="page-container">
             <div th:replace="~{fragments/layout :: alerts}"></div>
 
-            <!-- Thống kê nhanh -->
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <div class="label">Thiết bị sẵn sàng / Tổng</div>
-                        <div class="value" th:text="${availableEquipments} + ' / ' + ${totalEquipments}">6 / 10</div>
-                        <div class="sub">Kho máy ảnh &amp; ống kính</div>
+            <!-- Editorial Hero Header -->
+            <section class="editorial-hero">
+                <div>
+                    <div class="hero-status-pill">
+                        <span class="live-dot"></span>
+                        <span th:text="${activeOrdersCount} + ' phiếu đang lưu hành • ' + ${availableEquipments} + ' thiết bị sẵn sàng'"></span>
                     </div>
-                    <div class="stat-icon icon-blue">
-                        <i class="fa-solid fa-camera"></i>
-                    </div>
+                    <h1 class="editorial-title">
+                        Xin chào, <em th:text="${currentUser != null ? currentUser.fullName : 'Studio'}">Quản trị viên</em>
+                    </h1>
+                    <p class="editorial-sub">Tổng quan kho máy ảnh, tình trạng cho thuê và cảnh báo thu hồi thiết bị hôm nay.</p>
                 </div>
-
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <div class="label">Phiếu đang cho thuê</div>
-                        <div class="value" th:text="${activeOrdersCount}">2</div>
-                        <div class="sub">Đang lưu hành bên ngoài</div>
-                    </div>
-                    <div class="stat-icon icon-amber">
-                        <i class="fa-solid fa-file-invoice"></i>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <div class="label">Phiếu quá hạn chưa trả</div>
-                        <div class="value" style="color: #dc2626;" th:text="${#lists.size(overdueOrders)}">1</div>
-                        <div class="sub">Cần liên hệ thu hồi</div>
-                    </div>
-                    <div class="stat-icon icon-red">
-                        <i class="fa-solid fa-bell"></i>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-info">
-                        <div class="label">Khách hàng thành viên</div>
-                        <div class="value" th:text="${totalCustomers}">4</div>
-                        <div class="sub">Đã xác thực CCCD</div>
-                    </div>
-                    <div class="stat-icon icon-green">
-                        <i class="fa-solid fa-user-check"></i>
-                    </div>
-                </div>
-
-                <div class="stat-card" th:if="${isAdmin}">
-                    <div class="stat-info">
-                        <div class="label">Tổng doanh thu hệ thống</div>
-                        <div class="value" style="color: #7c3aed;"
-                             th:text="${#numbers.formatDecimal(totalRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</div>
-                        <div class="sub">Chỉ hiển thị với Admin</div>
-                    </div>
-                    <div class="stat-icon icon-purple">
-                        <i class="fa-solid fa-sack-dollar"></i>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Danh sách cảnh báo phiếu quá hạn -->
-            <div class="card" th:if="${!#lists.isEmpty(overdueOrders)}" style="border-color: #fca5a5;">
-                <div class="card-header" style="background: #fef2f2; border-bottom-color: #fecaca;">
-                    <h3 style="color: #b91c1c;">
-                        <i class="fa-solid fa-triangle-exclamation"></i>
-                        CẢNH BÁO: PHIẾU THUÊ QUÁ HẠN CHƯA TRẢ (<span th:text="${#lists.size(overdueOrders)}"></span>)
-                    </h3>
-                    <a th:if="${isAdmin}" th:href="@{/statistics}" class="btn btn-sm btn-outline">
-                        Xem báo cáo chi tiết
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <a th:href="@{/rentals/create}" class="btn btn-primary">
+                        <i class="fa-solid fa-plus"></i> Lập phiếu thuê mới
+                    </a>
+                    <a th:if="${isAdmin}" th:href="@{/statistics}" class="btn btn-outline">
+                        <i class="fa-solid fa-chart-line"></i> Báo cáo doanh thu
                     </a>
                 </div>
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                        <tr>
-                            <th>Mã phiếu</th>
-                            <th>Khách hàng</th>
-                            <th>Số điện thoại</th>
-                            <th>Thiết bị đang giữ</th>
-                            <th>Ngày hẹn trả</th>
-                            <th>Trễ hạn</th>
-                            <th>Tiền cọc giữ</th>
-                            <th>Thao tác</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:each="o : ${overdueOrders}">
-                            <td><strong th:text="${o.orderCode}">PT-003</strong></td>
-                            <td th:text="${o.customer.fullName}">Đặng Tuấn Kiệt</td>
-                            <td>
-                                <span style="font-weight: 600;" th:text="${o.customer.phone}">0987654321</span>
-                            </td>
-                            <td>
-                                <div th:each="item : ${o.items}" style="font-size: 12.5px;">
-                                    • <strong th:text="${item.equipment.code}"></strong> - <span th:text="${item.equipment.name}"></span>
-                                </div>
-                            </td>
-                            <td th:text="${#temporals.format(o.expectedReturnDate, 'dd/MM/yyyy')}"></td>
-                            <td>
-                                <span class="badge badge-danger">
-                                    Trễ <span th:text="${o.overdueDays}"></span> ngày
-                                </span>
-                            </td>
-                            <td th:text="${#numbers.formatDecimal(o.totalDeposit, 0, 'COMMA', 0, 'POINT')} + ' đ'"></td>
-                            <td>
-                                <a th:href="@{/rentals/{id}(id=${o.id})}" class="btn btn-danger btn-sm">
-                                    <i class="fa-solid fa-rotate-left"></i> Nhận trả &amp; Phạt trễ
-                                </a>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            </section>
 
-            <!-- Danh sách phiếu đang thuê -->
-            <div class="card">
-                <div class="card-header">
-                    <h3>
-                        <i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i>
-                        Danh sách phiếu đang cho thuê (<span th:text="${#lists.size(activeOrders)}"></span>)
-                    </h3>
-                    <div style="display: flex; gap: 8px;">
-                        <a th:href="@{/rentals/create}" class="btn btn-primary btn-sm">
-                            <i class="fa-solid fa-plus"></i> Lập phiếu thuê mới
-                        </a>
-                        <a th:href="@{/rentals}" class="btn btn-outline btn-sm">
-                            Xem toàn bộ lịch sử phiếu
-                        </a>
+            <!-- Bento Grid: Cột trái (KPI + Bảng) & Cột phải (Dark Live Monitor) -->
+            <div class="bento-dashboard">
+                <div>
+                    <!-- 4 KPI Cards có Animation & Mini Charts -->
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-card-top">
+                                <div class="stat-card-label">
+                                    <span class="stat-icon icon-blue" style="width:30px;height:30px;font-size:13px;border-radius:9px;">
+                                        <i class="fa-solid fa-camera"></i>
+                                    </span>
+                                    Thiết bị sẵn sàng
+                                </div>
+                            </div>
+                            <div class="stat-card-bottom">
+                                <div class="stat-info">
+                                    <div class="stat-value-xl">
+                                        <span th:attr="data-countup=${availableEquipments}" th:text="${availableEquipments}">6</span><span style="font-size:16px;font-weight:600;color:var(--text-muted);" th:text="'/' + ${totalEquipments}">/10</span>
+                                    </div>
+                                    <div class="sub">Trong kho hiện tại</div>
+                                </div>
+                                <svg class="mini-sparkline" viewBox="0 0 90 36">
+                                    <path class="spark-stroke" d="M 2 28 Q 16 24, 24 26 T 46 16 T 66 20 T 88 6"></path>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-top">
+                                <div class="stat-card-label">
+                                    <span class="stat-icon icon-amber" style="width:30px;height:30px;font-size:13px;border-radius:9px;">
+                                        <i class="fa-solid fa-file-invoice"></i>
+                                    </span>
+                                    Đang cho thuê
+                                </div>
+                            </div>
+                            <div class="stat-card-bottom">
+                                <div class="stat-info">
+                                    <div class="stat-value-xl" th:attr="data-countup=${activeOrdersCount}" th:text="${activeOrdersCount}">2</div>
+                                    <div class="sub">Phiếu đang hoạt động</div>
+                                </div>
+                                <div class="mini-bars" aria-hidden="true">
+                                    <span></span><span></span><span></span><span></span><span></span><span></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-top">
+                                <div class="stat-card-label">
+                                    <span class="stat-icon icon-red" style="width:30px;height:30px;font-size:13px;border-radius:9px;">
+                                        <i class="fa-solid fa-bell"></i>
+                                    </span>
+                                    Phiếu quá hạn
+                                </div>
+                            </div>
+                            <div class="stat-card-bottom">
+                                <div class="stat-info">
+                                    <div class="stat-value-xl" style="color: #dc2626;"
+                                         th:attr="data-countup=${#lists.size(overdueOrders)}"
+                                         th:text="${#lists.size(overdueOrders)}">1</div>
+                                    <div class="sub">Cần liên hệ thu hồi</div>
+                                </div>
+                                <div class="mini-wave" aria-hidden="true">
+                                    <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="stat-card">
+                            <div class="stat-card-top">
+                                <div class="stat-card-label">
+                                    <span class="stat-icon icon-green" style="width:30px;height:30px;font-size:13px;border-radius:9px;">
+                                        <i class="fa-solid fa-user-check"></i>
+                                    </span>
+                                    Khách hàng
+                                </div>
+                            </div>
+                            <div class="stat-card-bottom">
+                                <div class="stat-info">
+                                    <div class="stat-value-xl" th:attr="data-countup=${totalCustomers}" th:text="${totalCustomers}">4</div>
+                                    <div class="sub">Đã xác thực CCCD</div>
+                                </div>
+                                <svg class="mini-sparkline" viewBox="0 0 90 36">
+                                    <path class="spark-stroke" style="stroke:#10b981;" d="M 2 30 Q 18 26, 30 22 T 54 14 T 72 12 T 88 4"></path>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card Doanh Thu (Chỉ hiển thị cho Admin) -->
+                    <div class="card" th:if="${isAdmin}" style="background: linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, rgba(255, 255, 255, 0.92) 60%);">
+                        <div class="card-body" style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 18px 22px;">
+                            <div style="display: flex; align-items: center; gap: 14px;">
+                                <div class="stat-icon icon-purple" style="width: 48px; height: 48px; font-size: 20px;">
+                                    <i class="fa-solid fa-sack-dollar"></i>
+                                </div>
+                                <div>
+                                    <div style="font-size: 12.5px; font-weight: 600; color: var(--text-muted);">Tổng doanh thu hệ thống (Admin)</div>
+                                    <div style="font-size: 26px; font-weight: 800; color: #4f46e5;"
+                                         th:attr="data-countup=${totalRevenue != null ? totalRevenue.longValue() : 0}"
+                                         data-suffix=" đ"
+                                         th:text="${#numbers.formatDecimal(totalRevenue, 0, 'COMMA', 0, 'POINT')} + ' đ'">0 đ</div>
+                                </div>
+                            </div>
+                            <a th:href="@{/statistics}" class="btn btn-primary btn-sm">
+                                <i class="fa-solid fa-chart-column"></i> Xem thống kê chi tiết
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Danh sách cảnh báo phiếu quá hạn -->
+                    <div class="card" th:if="${!#lists.isEmpty(overdueOrders)}" style="border-color: rgba(239, 68, 68, 0.4);">
+                        <div class="card-header" style="background: rgba(254, 242, 242, 0.85);">
+                            <h3 style="color: #b91c1c;">
+                                <i class="fa-solid fa-triangle-exclamation"></i>
+                                CẢNH BÁO: PHIẾU THUÊ QUÁ HẠN (<span th:text="${#lists.size(overdueOrders)}"></span>)
+                            </h3>
+                            <a th:if="${isAdmin}" th:href="@{/statistics}" class="btn btn-sm btn-outline">
+                                Xem báo cáo
+                            </a>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                <tr>
+                                    <th>Mã phiếu</th>
+                                    <th>Khách hàng</th>
+                                    <th>Thiết bị đang giữ</th>
+                                    <th>Hẹn trả</th>
+                                    <th>Trễ hạn</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:each="o : ${overdueOrders}">
+                                    <td><strong th:text="${o.orderCode}">PT-003</strong></td>
+                                    <td>
+                                        <div style="font-weight: 600;" th:text="${o.customer.fullName}"></div>
+                                        <div style="font-size: 12px; color: var(--text-muted);" th:text="${o.customer.phone}"></div>
+                                    </td>
+                                    <td>
+                                        <div th:each="item : ${o.items}" style="font-size: 12.5px;">
+                                            • <strong th:text="${item.equipment.code}"></strong> - <span th:text="${item.equipment.name}"></span>
+                                        </div>
+                                    </td>
+                                    <td th:text="${#temporals.format(o.expectedReturnDate, 'dd/MM/yyyy')}"></td>
+                                    <td>
+                                        <span class="badge badge-danger">
+                                            Trễ <span th:text="${o.overdueDays}"></span> ngày
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a th:href="@{/rentals/{id}(id=${o.id})}" class="btn btn-danger btn-sm">
+                                            <i class="fa-solid fa-rotate-left"></i> Nhận trả
+                                        </a>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Danh sách phiếu đang thuê -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3>
+                                <i class="fa-solid fa-clock-rotate-left" style="color: var(--primary);"></i>
+                                Phiếu đang cho thuê (<span th:text="${#lists.size(activeOrders)}"></span>)
+                            </h3>
+                            <a th:href="@{/rentals}" class="btn btn-outline btn-sm">
+                                Xem tất cả phiếu
+                            </a>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table">
+                                <thead>
+                                <tr>
+                                    <th>Mã phiếu</th>
+                                    <th>Khách hàng</th>
+                                    <th>Danh sách thiết bị</th>
+                                    <th>Thời gian thuê</th>
+                                    <th>Tổng tiền</th>
+                                    <th>Trạng thái</th>
+                                    <th>Thao tác</th>
+                                </tr>
+                                </thead>
+                                <tbody>
+                                <tr th:if="${#lists.isEmpty(activeOrders)}">
+                                    <td colspan="7" style="text-align: center; padding: 30px; color: var(--text-muted);">
+                                        Hiện không có phiếu nào đang cho thuê.
+                                    </td>
+                                </tr>
+                                <tr th:each="o : ${activeOrders}">
+                                    <td><strong th:text="${o.orderCode}"></strong></td>
+                                    <td>
+                                        <div style="font-weight: 600;" th:text="${o.customer.fullName}"></div>
+                                        <div style="font-size: 12px; color: var(--text-muted);" th:text="${o.customer.phone}"></div>
+                                    </td>
+                                    <td>
+                                        <div th:each="item : ${o.items}" style="font-size: 12.5px;">
+                                            • <strong th:text="${item.equipment.code}"></strong>: <span th:text="${item.equipment.name}"></span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div th:text="${#temporals.format(o.startDate, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(o.expectedReturnDate, 'dd/MM/yyyy')}"></div>
+                                        <div style="font-size: 12px; color: var(--text-muted);" th:text="'(' + ${o.rentalDays} + ' ngày)'"></div>
+                                    </td>
+                                    <td style="font-weight: 700; color: var(--primary);"
+                                        th:text="${#numbers.formatDecimal(o.totalRentalFee, 0, 'COMMA', 0, 'POINT')} + ' đ'"></td>
+                                    <td>
+                                        <span th:if="${o.overdue}" class="badge badge-danger">
+                                            Quá hạn <span th:text="${o.overdueDays}"></span> ngày
+                                        </span>
+                                        <span th:unless="${o.overdue}" class="badge badge-primary">
+                                            Đang thuê
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <a th:href="@{/rentals/{id}(id=${o.id})}" class="btn btn-success btn-sm">
+                                            <i class="fa-solid fa-check-to-slot"></i> Nhận trả
+                                        </a>
+                                    </td>
+                                </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
-                <div class="table-responsive">
-                    <table class="table">
-                        <thead>
-                        <tr>
-                            <th>Mã phiếu</th>
-                            <th>Khách hàng</th>
-                            <th>Danh sách thiết bị</th>
-                            <th>Thời gian thuê</th>
-                            <th>Tổng tiền thuê</th>
-                            <th>Tiền cọc</th>
-                            <th>Trạng thái</th>
-                            <th>Thao tác</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:if="${#lists.isEmpty(activeOrders)}">
-                            <td colspan="8" style="text-align: center; padding: 30px; color: var(--text-muted);">
-                                Hiện không có phiếu nào đang cho thuê.
-                            </td>
-                        </tr>
-                        <tr th:each="o : ${activeOrders}">
-                            <td><strong th:text="${o.orderCode}"></strong></td>
-                            <td>
-                                <div style="font-weight: 600;" th:text="${o.customer.fullName}"></div>
-                                <div style="font-size: 12px; color: var(--text-muted);" th:text="${o.customer.phone}"></div>
-                            </td>
-                            <td>
-                                <div th:each="item : ${o.items}" style="font-size: 12.5px;">
-                                    • <strong th:text="${item.equipment.code}"></strong>: <span th:text="${item.equipment.name}"></span>
-                                </div>
-                            </td>
-                            <td>
-                                <div th:text="${#temporals.format(o.startDate, 'dd/MM/yyyy')} + ' → ' + ${#temporals.format(o.expectedReturnDate, 'dd/MM/yyyy')}"></div>
-                                <div style="font-size: 12px; color: var(--text-muted);" th:text="'(' + ${o.rentalDays} + ' ngày)'"></div>
-                            </td>
-                            <td style="font-weight: 600; color: var(--primary);"
-                                th:text="${#numbers.formatDecimal(o.totalRentalFee, 0, 'COMMA', 0, 'POINT')} + ' đ'"></td>
-                            <td th:text="${#numbers.formatDecimal(o.totalDeposit, 0, 'COMMA', 0, 'POINT')} + ' đ'"></td>
-                            <td>
-                                <span th:if="${o.overdue}" class="badge badge-danger">
-                                    Quá hạn <span th:text="${o.overdueDays}"></span> ngày
-                                </span>
-                                <span th:unless="${o.overdue}" class="badge badge-primary">
-                                    Đang thuê
-                                </span>
-                            </td>
-                            <td>
-                                <a th:href="@{/rentals/{id}(id=${o.id})}" class="btn btn-success btn-sm">
-                                    <i class="fa-solid fa-check-to-slot"></i> Nhận trả thiết bị
-                                </a>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div>
+
+                <!-- Cột phải: Dark Contrast Studio Live Monitor Panel -->
+                <aside class="monitor-panel">
+                    <div class="monitor-header">
+                        <h3>
+                            <i class="fa-solid fa-wave-square" style="color: #60a5fa;"></i>
+                            Studio Live Monitor
+                        </h3>
+                        <span class="monitor-live-badge">
+                            <span class="live-dot" style="width:6px;height:6px;"></span> LIVE
+                        </span>
+                    </div>
+
+                    <!-- Animated Telemetry Wave -->
+                    <div class="monitor-wave-box">
+                        <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;margin-bottom:6px;">
+                            <span>Nhịp độ lưu hành thiết bị</span>
+                            <span style="color:#34d399;font-weight:600;">Hoạt động ổn định</span>
+                        </div>
+                        <div style="overflow:hidden;">
+                            <div class="monitor-ecg-track">
+                                <svg viewBox="0 0 260 50" style="width:50%;height:50px;" preserveAspectRatio="none">
+                                    <polyline fill="none" stroke="#34d399" stroke-width="2"
+                                              points="0,32 25,32 35,12 45,42 55,22 65,32 105,32 115,10 125,44 135,18 145,32 195,32 205,14 215,40 225,24 235,32 260,32"/>
+                                    <polyline fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.65"
+                                              points="0,38 30,36 50,24 70,38 110,36 130,22 150,38 190,36 210,26 230,38 260,38"/>
+                                </svg>
+                                <svg viewBox="0 0 260 50" style="width:50%;height:50px;" preserveAspectRatio="none">
+                                    <polyline fill="none" stroke="#34d399" stroke-width="2"
+                                              points="0,32 25,32 35,12 45,42 55,22 65,32 105,32 115,10 125,44 135,18 145,32 195,32 205,14 215,40 225,24 235,32 260,32"/>
+                                    <polyline fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.65"
+                                              points="0,38 30,36 50,24 70,38 110,36 130,22 150,38 190,36 210,26 230,38 260,38"/>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Circular SVG Utilization Ring -->
+                    <div class="monitor-ring-wrap"
+                         th:with="pct=${totalEquipments > 0 ? (availableEquipments * 100 / totalEquipments) : 0}">
+                        <svg class="ring-svg" viewBox="0 0 72 72">
+                            <circle class="ring-bg" cx="36" cy="36" r="28"></circle>
+                            <circle class="ring-progress" cx="36" cy="36" r="28"
+                                    stroke-dasharray="175.93"
+                                    th:attr="stroke-dashoffset=${175.93 - (175.93 * pct / 100)}"></circle>
+                        </svg>
+                        <div>
+                            <div style="font-size: 11.5px; color: #94a3b8; font-weight: 600;">Tỷ lệ máy sẵn sàng</div>
+                            <div style="font-size: 24px; font-weight: 800; color: #ffffff;" th:text="${pct} + '%'">60%</div>
+                            <div style="font-size: 11.5px; color: #cbd5e1;" th:text="${availableEquipments} + ' / ' + ${totalEquipments} + ' thiết bị'"></div>
+                        </div>
+                    </div>
+
+                    <!-- 4 Dark Metric Tiles -->
+                    <div class="monitor-metrics-grid">
+                        <div class="monitor-metric-tile">
+                            <div class="m-label">Sẵn sàng</div>
+                            <div class="m-val" style="color: #34d399;" th:text="${availableEquipments}">6</div>
+                        </div>
+                        <div class="monitor-metric-tile">
+                            <div class="m-label">Đang cho thuê</div>
+                            <div class="m-val" style="color: #60a5fa;" th:text="${activeOrdersCount}">2</div>
+                        </div>
+                        <div class="monitor-metric-tile">
+                            <div class="m-label">Quá hạn</div>
+                            <div class="m-val" style="color: #f87171;" th:text="${#lists.size(overdueOrders)}">1</div>
+                        </div>
+                        <div class="monitor-metric-tile">
+                            <div class="m-label">Khách hàng</div>
+                            <div class="m-val" style="color: #fbbf24;" th:text="${totalCustomers}">4</div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <a th:href="@{/rentals/create}" class="btn btn-primary" style="width: 100%;">
+                            <i class="fa-solid fa-bolt"></i> Lập phiếu thuê nhanh
+                        </a>
+                        <a th:href="@{/equipments}" class="btn btn-outline" style="width: 100%; background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.16); color: #e2e8f0;">
+                            <i class="fa-solid fa-camera"></i> Mở kho thiết bị
+                        </a>
+                    </div>
+                </aside>
             </div>
         </main>
     </div>

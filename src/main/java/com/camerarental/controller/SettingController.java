@@ -12,8 +12,10 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.nio.charset.StandardCharsets;
@@ -192,5 +194,15 @@ public class SettingController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
                 .contentType(new MediaType("application", "sql", StandardCharsets.UTF_8))
                 .body(sqlContent.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @PostMapping("/ai-chat")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> aiChat(@RequestBody Map<String, String> payload,
+                                                      HttpSession session) {
+        User currentUser = (User) session.getAttribute(AuthInterceptor.SESSION_USER_KEY);
+        boolean isAdmin = currentUser != null && currentUser.getRole() == User.Role.ADMIN;
+        String message = payload != null ? payload.getOrDefault("message", "") : "";
+        return ResponseEntity.ok(settingService.askAiAssistant(message, isAdmin));
     }
 }
