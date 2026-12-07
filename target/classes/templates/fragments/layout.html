@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <link rel="stylesheet" th:href="@{/css/style.css(v=6)}">
+    <link rel="stylesheet" th:href="@{/css/style.css(v=7)}">
     <script>
         (function () {
             const savedTheme = localStorage.getItem('procam_theme') || 'light';
@@ -340,49 +340,71 @@
 </head>
 <body>
 
-<aside th:fragment="sidebar(activeMenu)" class="sidebar-rail">
-    <a th:href="@{/}" class="rail-logo" data-tooltip="ProCam Studio">
-        <i class="fa-solid fa-camera-retro"></i>
-    </a>
+<aside th:fragment="sidebar(activeMenu)" class="sidebar-glass">
+    <div class="sidebar-brand">
+        <div class="brand-icon">
+            <i class="fa-solid fa-camera-retro"></i>
+        </div>
+        <div class="brand-text">
+            <h2 th:text="${systemSettings != null ? systemSettings['shop_name'] : 'ProCam Studio'}">ProCam Studio</h2>
+            <span th:text="${systemSettings != null ? systemSettings['shop_phone'] : 'Rental Studio'}">Rental Studio</span>
+        </div>
+    </div>
 
-    <nav class="rail-nav">
-        <a th:href="@{/}" class="rail-link" th:classappend="${activeMenu == 'dashboard'} ? 'active'" data-tooltip="Bảng điều khiển">
+    <nav class="sidebar-nav">
+        <div class="nav-section-title">Tổng quan</div>
+        <a th:href="@{/}" class="nav-link" th:classappend="${activeMenu == 'dashboard'} ? 'active'">
             <i class="fa-solid fa-border-all"></i>
+            <span>Bảng điều khiển</span>
         </a>
 
-        <a th:href="@{/rentals/create}" class="rail-link" th:classappend="${activeMenu == 'rental-create'} ? 'active'" data-tooltip="Lập phiếu thuê mới">
+        <div class="nav-section-title">Nghiệp vụ thuê</div>
+        <a th:href="@{/rentals/create}" class="nav-link" th:classappend="${activeMenu == 'rental-create'} ? 'active'">
             <i class="fa-solid fa-file-circle-plus"></i>
+            <span>Lập phiếu thuê</span>
         </a>
-
-        <a th:href="@{/rentals}" class="rail-link" th:classappend="${activeMenu == 'rentals'} ? 'active'" data-tooltip="Phiếu thuê &amp; Nhận trả">
+        <a th:href="@{/rentals}" class="nav-link" th:classappend="${activeMenu == 'rentals'} ? 'active'">
             <i class="fa-solid fa-receipt"></i>
+            <span>Phiếu thuê &amp; Trả</span>
         </a>
 
-        <div class="rail-divider"></div>
-
-        <a th:href="@{/equipments}" class="rail-link" th:classappend="${activeMenu == 'equipments'} ? 'active'" data-tooltip="Kho Máy ảnh &amp; Thiết bị">
+        <div class="nav-section-title">Kho &amp; Khách hàng</div>
+        <a th:href="@{/equipments}" class="nav-link" th:classappend="${activeMenu == 'equipments'} ? 'active'">
             <i class="fa-solid fa-camera"></i>
+            <span>Máy ảnh &amp; Thiết bị</span>
         </a>
-
-        <a th:href="@{/customers}" class="rail-link" th:classappend="${activeMenu == 'customers'} ? 'active'" data-tooltip="Khách hàng &amp; Lịch sử">
+        <a th:href="@{/customers}" class="nav-link" th:classappend="${activeMenu == 'customers'} ? 'active'">
             <i class="fa-solid fa-users"></i>
+            <span>Khách hàng</span>
         </a>
 
-        <a th:if="${isAdmin}" th:href="@{/statistics}" class="rail-link" th:classappend="${activeMenu == 'statistics'} ? 'active'" data-tooltip="Thống kê &amp; Doanh thu">
-            <i class="fa-solid fa-chart-pie"></i>
+        <div th:if="${isAdmin}">
+            <div class="nav-section-title">Báo cáo</div>
+            <a th:href="@{/statistics}" class="nav-link" th:classappend="${activeMenu == 'statistics'} ? 'active'">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Thống kê doanh thu</span>
+            </a>
+        </div>
+
+        <div class="nav-section-title">Hệ thống</div>
+        <a th:href="@{/settings}" class="nav-link" th:classappend="${activeMenu == 'settings'} ? 'active'">
+            <i class="fa-solid fa-gear"></i>
+            <span>Cài đặt</span>
         </a>
     </nav>
 
-    <div class="rail-footer">
-        <button type="button" class="rail-link" onclick="toggleDarkMode()" data-tooltip="Đổi Sáng / Tối">
-            <i class="fa-solid fa-moon theme-toggle-icon"></i>
-        </button>
-        <a th:href="@{/settings}" class="rail-link" th:classappend="${activeMenu == 'settings'} ? 'active'" data-tooltip="Cài đặt hệ thống">
-            <i class="fa-solid fa-gear"></i>
-        </a>
-        <a th:href="@{/logout}" class="rail-link" style="color: #fca5a5;" data-tooltip="Đăng xuất">
-            <i class="fa-solid fa-right-from-bracket"></i>
-        </a>
+    <div class="sidebar-footer" th:if="${currentUser != null}">
+        <div class="user-card">
+            <div class="user-info">
+                <div class="name" th:text="${currentUser.fullName}">Nguyễn Minh Quân</div>
+                <span class="role-badge"
+                      th:classappend="${currentUser.role.name() == 'ADMIN'} ? 'role-admin' : 'role-staff'"
+                      th:text="${currentUser.role.displayName}">Admin</span>
+            </div>
+            <a th:href="@{/logout}" class="btn btn-sm btn-danger" style="padding: 6px 10px;" title="Đăng xuất">
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </a>
+        </div>
     </div>
 </aside>
 
